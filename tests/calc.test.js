@@ -22,8 +22,11 @@ test('нормы времени по месяцам совпадают с Excel'
   assert.deepEqual(norms, [15, 19, 22, 22, 19, 21, 22, 22, 22, 21, 20, 22]);
 });
 
-test('январь: 5 рабочих дней в первой половине', () => {
-  assert.equal(SalaryCalc.workdaysIn(CODES, YEAR, 1, 1, 15), 5);
+test('январь: согласованные 8 рабочих дней в первой половине, 7 во второй', () => {
+  const r = SalaryCalc.calculate(100000, 1, YEAR, CODES);
+  assert.equal(r.advance.workdays, 8);
+  assert.equal(r.salary.workdays, 7);
+  assert.equal(r.norm, 15);
 });
 
 test('ступени НДФЛ', () => {
@@ -34,11 +37,11 @@ test('ступени НДФЛ', () => {
 
 test('оклад 100 000, январь', () => {
   const r = SalaryCalc.calculate(100000, 1, YEAR, CODES);
-  near(r.advance.share, 0.3333, 0.0001);
-  near(r.advance.gross, 33333.33);
-  near(r.advance.ndfl, 4333.33);
-  near(r.advance.net, 29000);
-  near(r.salary.net, 58000);
+  near(r.advance.share, 0.5333, 0.0001);
+  near(r.advance.gross, 53333.33);
+  near(r.advance.ndfl, 6933.33);
+  near(r.advance.net, 46400);
+  near(r.salary.net, 40600);
   assert.equal(ymd(r.advance.payDate), '2027-01-25');
   assert.equal(ymd(r.salary.payDate), '2027-02-10');
 });

@@ -6,6 +6,9 @@
 const SalaryCalc = (() => {
   const WORKDAY_CODES = new Set(['0', '2']);
 
+  // Рабочих дней в первой половине января 2027 (согласовано: 8, во второй — 7).
+  const JANUARY_2027_FIRST_HALF = 8;
+
   // Даты перечисления за 2027 год по 24 половинам месяца (как в исходной таблице).
   const PAY_DATES = [
     '2027-01-25', '2027-02-10', '2027-02-25', '2027-03-10', '2027-03-25', '2027-04-09',
@@ -84,6 +87,13 @@ const SalaryCalc = (() => {
     for (let m = 1; m <= 12; m++) {
       workdays[2 * (m - 1)] = workdaysIn(codes, year, m, 1, 15);
       workdays[2 * (m - 1) + 1] = workdaysIn(codes, year, m, 16, daysInMonth(year, m));
+    }
+    // Январь 2027: согласованная бухгалтерией разбивка из-за каникул до 10 января.
+    // Норма месяца (15 дней) не меняется, сдвигается только граница половин.
+    if (year === 2027) {
+      const januaryNorm = workdays[0] + workdays[1];
+      workdays[0] = JANUARY_2027_FIRST_HALF;
+      workdays[1] = januaryNorm - JANUARY_2027_FIRST_HALF;
     }
 
     const gross = new Array(24);
