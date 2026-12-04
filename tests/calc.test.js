@@ -1,0 +1,85 @@
+// Запуск: node --test tests
+// Контрольные значения получены из исходного Excel-файла (с исправлением нормы января: 5 рабочих дней).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const SalaryCalc = require('../calc.js');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'calendar-data.js'), 'utf8');
+const CODES = /'([0124]{365})'/.exec(source)[1];
+const YEAR = 2027;
+const near = (actual, expected, eps = 0.01) =>
+  assert.ok(Math.abs(actual - expected) <= eps, `ожидалось ${expected}, получено ${actual}`);
+const ymd = (d) => d.toISOString().slice(0, 10);
+
+test('нормы времени по месяцам совпадают с Excel', () => {
+  const norms = [];
+  for (let m = 1; m <= 12; m++) {
+    const last = SalaryCalc.daysInMonth(YEAR, m);
+    norms.push(SalaryCalc.workdaysIn(CODES, YEAR, m, 1, 15) + SalaryCalc.workdaysIn(CODES, YEAR, m, 16, last));
+  }
+  assert.deepEqual(norms, [15, 19, 22, 22, 19, 21, 22, 22, 22, 21, 20, 22]);
+});
+
+test('январь: 5 рабочих дней в первой половине', () => {
+  assert.equal(SalaryCalc.workdaysIn(CODES, YEAR, 1, 1, 15), 5);
+});
+
+test('ступени НДФЛ', () => {
+  near(SalaryCalc.taxOn(2400000), 312000);
+  near(SalaryCalc.taxOn(4000000), 552000);
+  near(SalaryCalc.taxOn(6000000), 882000);
+});
+
+test('оклад 100 000, январь', () => {
+  const r = SalaryCalc.calculate(100000, 1, YEAR, CODES);
+  near(r.advance.share, 0.3333, 0.0001);
+  near(r.advance.gross, 33333.33);
+  near(r.advance.ndfl, 4333.33);
+  near(r.advance.net, 29000);
+  near(r.salary.net, 58000);
+  assert.equal(ymd(r.advance.payDate), '2027-01-25');
+  assert.equal(ymd(r.salary.payDate), '2027-02-10');
+});
+
+test('оклад 100 000, март', () => {
+  const r = SalaryCalc.calculate(100000, 3, YEAR, CODES);
+  near(r.advance.gross, 45454.55);
+  near(r.advance.ndfl, 5909.09);
+  near(r.advance.net, 39545.45);
+  near(r.salary.net, 47454.55);
+});
+
+test('оклад 500 000, сентябрь: ставка 15%', () => {
+  const r = SalaryCalc.calculate(500000, 9, YEAR, CODES);
+  near(r.advance.gross, 250000);
+  near(r.advance.ndfl, 37500);
+  near(r.advance.net, 212500);
+  near(r.salary.net, 212500);
+});
+
+test('оклад 500 000, декабрь: ставка 18%', () => {
+  const r = SalaryCalc.calculate(500000, 12, YEAR, CODES);
+  near(r.advance.ndfl, 45000);
+  near(r.advance.net, 205000);
+  near(r.salary.net, 205000);
+  assert.equal(ymd(r.advance.payDate), '2027-12-24');
+  assert.equal(ymd(r.salary.payDate), '2027-12-30');
+});
+
+test('аванс + зарплата = оклад', () => {
+  const r = SalaryCalc.calculate(123456.78, 7, YEAR, CODES);
+  near(r.grossTotal, 123456.78);
+});
+
+test('нулевой оклад — ошибка', () => {
+  assert.throws(() => SalaryCalc.calculate(0, 1, YEAR, CODES));
+});
+
+test('перенос даты выплаты с выходного на предыдущий рабочий день', () => {
+  // условный календарь: все дни рабочие, кроме 25 и 24 января (выходные)
+  const codes = '0'.repeat(23) + '11' + '0'.repeat(365 - 25);
+  const r = SalaryCalc.calculate(100000, 1, YEAR, codes);
+  assert.equal(ymd(r.advance.payDate), '2027-01-23');
+});

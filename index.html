@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3864">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Калькулятор ЗП">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Калькулятор аванса и зарплаты 2027</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Калькулятор аванса и зарплаты</h1>
+    <p class="sub">За фактически отработанное время, 2027 год</p>
+
+    <label for="salary">Оклад ГРОСС, ₽</label>
+    <input id="salary" type="text" inputmode="decimal" autocomplete="off" placeholder="например, 100000">
+    <div id="salaryHint" class="hint">Оклад до вычета НДФЛ за полный месяц</div>
+
+    <label for="month">Месяц начисления</label>
+    <select id="month"></select>
+
+    <div class="calendar">
+      <span id="calStatus">Календарь: загрузка…</span>
+      <button id="refresh" type="button">Обновить</button>
+    </div>
+
+    <section id="result" aria-live="polite"></section>
+  </main>
+
+  <script src="calendar-data.js"></script>
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
