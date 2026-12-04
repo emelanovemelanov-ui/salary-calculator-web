@@ -1,13 +1,15 @@
 // Расчёт аванса и зарплаты за фактически отработанное время.
-// Тот же алгоритм, что в Excel-файле и в Android-приложении.
+// Тот же алгоритм, что в Excel-файле и в Android-приложении: доли считаются в рабочих часах.
 //
 // Коды календаря (isdayoff.ru): 0 — рабочий, 1 — выходной/праздник,
 // 2 — предпраздничный (сокращённый, рабочий), 4 — выходной (перенос).
 const SalaryCalc = (() => {
-  const WORKDAY_CODES = new Set(['0', '2']);
+  // Рабочий день 8 часов (40-часовая неделя), предпраздничный сокращённый — 7 часов.
+  const HOURS_BY_CODE = { '0': 8, '2': 7 };
 
-  // Рабочих дней в первой половине января 2027 (согласовано: 8, во второй — 7).
-  const JANUARY_2027_FIRST_HALF = 8;
+  // Рабочих часов в первой половине января 2027 (согласовано бухгалтерией:
+  // 8 рабочих дней × 8 ч, каникулы до 10 января).
+  const JANUARY_2027_FIRST_HALF_HOURS = 64;
 
   // Даты перечисления за 2027 год по 24 половинам месяца (как в исходной таблице).
   const PAY_DATES = [
@@ -56,26 +58,28 @@ const SalaryCalc = (() => {
     }
   }
 
-  function workdaysIn(codes, year, month, fromDay, toDay) {
-    let n = 0;
+  // Рабочие часы в месяце с fromDay по toDay включительно.
+  function workHoursIn(codes, year, month, fromDay, toDay) {
+    let hours = 0;
     for (let d = fromDay; d <= toDay; d++) {
-      if (WORKDAY_CODES.has(codes[dayIndex(year, month, d)])) n++;
+      hours += HOURS_BY_CODE[codes[dayIndex(year, month, d)]] || 0;
     }
-    return n;
+    return hours;
   }
 
   // Если дата выплаты приходится на нерабочий день, выплата переносится
   // на предыдущий рабочий день (ст. 136 ТК РФ).
   function payDateFor(codes, year, h) {
     const date = new Date(PAY_DATES[h] + 'T00:00:00Z');
-    const isWorkday = (dt) => WORKDAY_CODES.has(codes[(dt.getTime() - Date.UTC(year, 0, 1)) / 86400000]);
+    const isWorkday = (dt) => HOURS_BY_CODE[codes[(dt.getTime() - Date.UTC(year, 0, 1)) / 86400000]] > 0;
     while (!isWorkday(date)) date.setUTCDate(date.getUTCDate() - 1);
     return date;
   }
 
   /**
    * Расчёт за один месяц. Оклад одинаковый весь год.
-   * Аванс = оклад × рабочие дни 1–15 / норма месяца; зарплата = оклад − аванс.
+   * Месяц делится на две половины (1–15 и 16–конец) по рабочим часам.
+   * Аванс = оклад × часы 1-й половины / норма часов месяца; зарплата = оклад − аванс.
    * НДФЛ считается нарастающим итогом по 24 половинам года.
    */
   function calculate(salary, month, year, codes) {
@@ -83,24 +87,23 @@ const SalaryCalc = (() => {
     if (!(month >= 1 && month <= 12)) throw new Error('Месяц должен быть от 1 до 12');
     validateCalendar(year, codes);
 
-    const workdays = new Array(24);
+    const hours = new Array(24);
     for (let m = 1; m <= 12; m++) {
-      workdays[2 * (m - 1)] = workdaysIn(codes, year, m, 1, 15);
-      workdays[2 * (m - 1) + 1] = workdaysIn(codes, year, m, 16, daysInMonth(year, m));
+      hours[2 * (m - 1)] = workHoursIn(codes, year, m, 1, 15);
+      hours[2 * (m - 1) + 1] = workHoursIn(codes, year, m, 16, daysInMonth(year, m));
     }
-    // Январь 2027: согласованная бухгалтерией разбивка из-за каникул до 10 января.
-    // Норма месяца (15 дней) не меняется, сдвигается только граница половин.
+    // Январь 2027: согласованная разбивка, норма месяца не меняется.
     if (year === 2027) {
-      const januaryNorm = workdays[0] + workdays[1];
-      workdays[0] = JANUARY_2027_FIRST_HALF;
-      workdays[1] = januaryNorm - JANUARY_2027_FIRST_HALF;
+      const januaryNorm = hours[0] + hours[1];
+      hours[0] = JANUARY_2027_FIRST_HALF_HOURS;
+      hours[1] = januaryNorm - JANUARY_2027_FIRST_HALF_HOURS;
     }
 
     const gross = new Array(24);
     for (let m = 0; m < 12; m++) {
-      const norm = workdays[2 * m] + workdays[2 * m + 1];
-      if (norm === 0) throw new Error('В месяце ' + (m + 1) + ' нет рабочих дней по календарю');
-      const advance = (salary * workdays[2 * m]) / norm;
+      const norm = hours[2 * m] + hours[2 * m + 1];
+      if (norm === 0) throw new Error('В месяце ' + (m + 1) + ' нет рабочих часов по календарю');
+      const advance = (salary * hours[2 * m]) / norm;
       gross[2 * m] = advance;
       gross[2 * m + 1] = salary - advance;
     }
@@ -116,11 +119,11 @@ const SalaryCalc = (() => {
     }
 
     const idx = 2 * (month - 1);
-    const norm = workdays[idx] + workdays[idx + 1];
+    const normHours = hours[idx] + hours[idx + 1];
     const half = (h, label) => ({
       label,
-      workdays: workdays[h],
-      share: workdays[h] / norm,
+      hours: hours[h],
+      share: hours[h] / normHours,
       gross: gross[h],
       ndfl: ndfl[h],
       net: gross[h] - ndfl[h],
@@ -132,7 +135,7 @@ const SalaryCalc = (() => {
     const pay = half(idx + 1, 'Зарплата (16 – конец месяца)');
     return {
       month,
-      norm,
+      normHours,
       advance,
       salary: pay,
       grossTotal: advance.gross + pay.gross,
@@ -141,7 +144,7 @@ const SalaryCalc = (() => {
     };
   }
 
-  return { calculate, taxOn, workdaysIn, validateCalendar, daysInMonth, PAY_DATES };
+  return { calculate, taxOn, workHoursIn, validateCalendar, daysInMonth, PAY_DATES };
 })();
 
 if (typeof module !== 'undefined') module.exports = SalaryCalc;

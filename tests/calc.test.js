@@ -13,20 +13,29 @@ const near = (actual, expected, eps = 0.01) =>
   assert.ok(Math.abs(actual - expected) <= eps, `ожидалось ${expected}, получено ${actual}`);
 const ymd = (d) => d.toISOString().slice(0, 10);
 
-test('нормы времени по месяцам совпадают с Excel', () => {
+test('нормы времени по месяцам в часах', () => {
   const norms = [];
   for (let m = 1; m <= 12; m++) {
     const last = SalaryCalc.daysInMonth(YEAR, m);
-    norms.push(SalaryCalc.workdaysIn(CODES, YEAR, m, 1, 15) + SalaryCalc.workdaysIn(CODES, YEAR, m, 16, last));
+    norms.push(SalaryCalc.workHoursIn(CODES, YEAR, m, 1, 15) + SalaryCalc.workHoursIn(CODES, YEAR, m, 16, last));
   }
-  assert.deepEqual(norms, [15, 19, 22, 22, 19, 21, 22, 22, 22, 21, 20, 22]);
+  assert.deepEqual(norms, [120, 151, 176, 175, 152, 167, 176, 176, 176, 168, 159, 176]);
+  assert.equal(norms.reduce((a, b) => a + b, 0), 1972);
 });
 
-test('январь: согласованные 8 рабочих дней в первой половине, 7 во второй', () => {
+test('январь: согласованные 64 ч (8 рабочих дней) в первой половине, 56 ч во второй', () => {
   const r = SalaryCalc.calculate(100000, 1, YEAR, CODES);
-  assert.equal(r.advance.workdays, 8);
-  assert.equal(r.salary.workdays, 7);
-  assert.equal(r.norm, 15);
+  assert.equal(r.advance.hours, 64);
+  assert.equal(r.salary.hours, 56);
+  assert.equal(r.normHours, 120);
+});
+
+test('февраль: предпраздничный день 20 февраля = 7 ч', () => {
+  const r = SalaryCalc.calculate(100000, 2, YEAR, CODES);
+  assert.equal(r.advance.hours, 88);
+  assert.equal(r.salary.hours, 63);
+  assert.equal(r.normHours, 151);
+  near(r.advance.share, 0.5828, 0.0001);
 });
 
 test('ступени НДФЛ', () => {

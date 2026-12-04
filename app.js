@@ -100,7 +100,7 @@
   function halfCard(h) {
     return '<div class="card">' +
       '<h3>' + h.label + '</h3>' +
-      row('Рабочих дней', h.workdays) +
+      row('Рабочих часов', h.hours) +
       row('Коэффициент (доля оклада)', percent(h.share), true) +
       row('Начислено ГРОСС', money(h.gross)) +
       row('НДФЛ (ставка ' + percent(h.rate, 1) + ')', money(h.ndfl)) +
@@ -136,7 +136,7 @@
     $result.innerHTML =
       '<div class="result">' +
       '<h2>Результат: ' + MONTHS[month - 1].toLowerCase() + ' ' + YEAR + '</h2>' +
-      '<p class="small">Рабочих дней в месяце: ' + r.norm + '</p>' +
+      '<p class="small">Норма рабочих часов в месяце: ' + r.normHours + '</p>' +
       halfCard(r.advance) +
       halfCard(r.salary) +
       '<div class="card">' +
