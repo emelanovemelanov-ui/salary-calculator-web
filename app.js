@@ -103,7 +103,8 @@
       row('Рабочих часов', h.hours) +
       row('Коэффициент (доля оклада)', percent(h.share), true) +
       row('Начислено ГРОСС', money(h.gross)) +
-      row('НДФЛ (ставка ' + percent(h.rate, 1) + ')', money(h.ndfl)) +
+      row('НДФЛ', money(h.ndfl)) +
+      h.taxParts.map((p) => row('&nbsp;&nbsp;в т.ч. ' + Math.round(p.rate * 100) + ' % с ' + money(p.income), money(p.tax))).join('') +
       '<hr>' +
       row('На руки', money(h.net), true) +
       row('Дата выплаты', dateText(h.payDate)) +

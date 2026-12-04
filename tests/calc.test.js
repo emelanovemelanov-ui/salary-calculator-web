@@ -71,6 +71,18 @@ test('оклад 500 000, сентябрь: ставка 15%', () => {
   near(r.salary.net, 212500);
 });
 
+test('сентябрь: переход через 2,4 млн делится по ставкам', () => {
+  // 272 000 × 8 = 2 176 000 до сентября; аванс 136 000, зарплата 136 000
+  const r = SalaryCalc.calculate(272000, 9, YEAR, CODES);
+  near(r.salary.ndfl, 18640);
+  assert.equal(r.salary.taxParts.length, 2);
+  near(r.salary.taxParts[0].income, 88000);
+  near(r.salary.taxParts[0].tax, 11440);
+  near(r.salary.taxParts[1].income, 48000);
+  near(r.salary.taxParts[1].tax, 7200);
+  near(r.advance.ndfl, 17680);
+});
+
 test('оклад 500 000, декабрь: ставка 18%', () => {
   const r = SalaryCalc.calculate(500000, 12, YEAR, CODES);
   near(r.advance.ndfl, 45000);

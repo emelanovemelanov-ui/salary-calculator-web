@@ -40,6 +40,25 @@ const SalaryCalc = (() => {
     return tax + (cumulativeIncome - prevLimit) * TOP_RATE;
   }
 
+  // Ступени шкалы: нижняя граница, верхняя граница, ставка.
+  const SEGMENTS = [
+    [0, 2400000, 0.13],
+    [2400000, 5000000, 0.15],
+    [5000000, 20000000, 0.18],
+    [20000000, 50000000, 0.20],
+    [50000000, Infinity, TOP_RATE],
+  ];
+
+  // Разбивка дохода между from и to (накопленный доход с начала года) по ставкам.
+  function taxParts(from, to) {
+    const parts = [];
+    for (const [lo, hi, rate] of SEGMENTS) {
+      const income = Math.max(0, Math.min(to, hi) - Math.max(from, lo));
+      if (income > 0) parts.push({ rate, income, tax: income * rate });
+    }
+    return parts;
+  }
+
   function daysInYear(year) {
     return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
   }
@@ -109,10 +128,12 @@ const SalaryCalc = (() => {
     }
 
     const ndfl = new Array(24);
+    const cumAfter = new Array(24);
     let cumulative = 0;
     let taxBefore = 0;
     for (let h = 0; h < 24; h++) {
       cumulative += gross[h];
+      cumAfter[h] = cumulative;
       const taxAfter = taxOn(cumulative);
       ndfl[h] = taxAfter - taxBefore;
       taxBefore = taxAfter;
@@ -129,6 +150,7 @@ const SalaryCalc = (() => {
       net: gross[h] - ndfl[h],
       rate: gross[h] === 0 ? 0 : ndfl[h] / gross[h],
       payDate: payDateFor(codes, year, h),
+      taxParts: taxParts(cumAfter[h] - gross[h], cumAfter[h]),
     });
 
     const advance = half(idx, 'Аванс (1–15 число)');
@@ -144,7 +166,7 @@ const SalaryCalc = (() => {
     };
   }
 
-  return { calculate, taxOn, workHoursIn, validateCalendar, daysInMonth, PAY_DATES };
+  return { calculate, taxOn, taxParts, workHoursIn, validateCalendar, daysInMonth, PAY_DATES };
 })();
 
 if (typeof module !== 'undefined') module.exports = SalaryCalc;
